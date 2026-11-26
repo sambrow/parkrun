@@ -56,9 +56,11 @@ class Milestone:
 
 @dataclass
 class UpcomingMilesone:
+    id: str
     name: str
     gap: int
-    milestone: str
+    milestone_count: int
+    milestone_display: str
     projected_date: str
     count_on_last_event: str
 
@@ -143,6 +145,9 @@ def get_runners(html_content: str):
         # Step 2: Extract individual attributes and the ID safely
         name_match = re.search(r'data-name="([^"]*)"', row_html)
         agegroup_match = re.search(r'data-agegroup="([^"]*)"', row_html)
+
+        # Note: These numbers are always the "current" totals even
+        # on pages from past runs.
         runs_match = re.search(r'data-runs="(\d+)"', row_html)
         vols_match = re.search(r'data-vols="(\d+)"', row_html)
 
@@ -243,7 +248,7 @@ def get_people():
 
     unsorted_people = [total_people_by_id[id] for id in total_people_by_id]
     people = sorted(unsorted_people, key=lambda x: x.name)
-    return people
+    return event_number, people
 
 
 def collect_milestone(
@@ -262,9 +267,11 @@ def collect_milestone(
                     projected_date = f"NEXT^{gap}"
 
                 upcoming_milestone = UpcomingMilesone(
+                    id=person.id,
                     name=person.name,
                     gap=gap,
-                    milestone=f"{milestone_type}{milestone.count}",
+                    milestone_count=milestone.count,
+                    milestone_display=f"{milestone_type}{milestone.count}",
                     projected_date=projected_date,
                     count_on_last_event=f"{count} on {person.last_event_date}",
                 )
@@ -281,19 +288,32 @@ def collect_milestones(person: Person, upcoming_milestones: list[UpcomingMileson
     collect_milestone(person, milestone_type, count, upcoming_milestones)
 
 
+def generate_csv_report(event_number, upcoming_milestones):
+    sorted_upcoming_milestones = sorted(
+        upcoming_milestones,
+        key=lambda x: (x.gap, x.milestone_count, x.milestone_display),
+    )
+
+    csv_report = "Id,Name,Milestone,Projected Event,Last Count\n"
+    for um in sorted_upcoming_milestones:
+        csv_report += f"A{um.id}, {um.name}, {um.milestone_display}, {um.projected_date}, {um.count_on_last_event}\n"
+
+    filename = f"upcoming_milestones_after_{VENUE_NAME}_{event_number}.csv"
+    print(f"Writing csv report to: {filename}\n")
+    with open(filename, "w") as f:
+        f.write(csv_report)
+
+    return csv_report
+
+
 def main():
-    people = get_people()
+    event_number, people = get_people()
     upcoming_milestones = []
     for person in people:
         collect_milestones(person, upcoming_milestones)
 
-    sorted_upcoming_milestones = sorted(upcoming_milestones, key=lambda x: x.gap)
-
-    print("Name,Milestone,Projected Event,Last Count")
-    for um in sorted_upcoming_milestones:
-        print(
-            f"{um.name}, {um.milestone}, {um.projected_date}, {um.count_on_last_event}"
-        )
+    csv_report = generate_csv_report(event_number, upcoming_milestones)
+    print(csv_report)
 
 
 if __name__ == "__main__":
