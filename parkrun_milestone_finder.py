@@ -288,6 +288,12 @@ def collect_milestones(person: Person, upcoming_milestones: list[UpcomingMileson
     collect_milestone(person, milestone_type, count, upcoming_milestones)
 
 
+def csv_safe(value):
+    # Currently, only the name field could possibly have a comma in it.
+    # In the spirit of keeping this simple, we just remove any commas.
+    return value.replace(",", "")
+
+
 def generate_csv_report(event_number, upcoming_milestones):
     sorted_upcoming_milestones = sorted(
         upcoming_milestones,
@@ -296,7 +302,7 @@ def generate_csv_report(event_number, upcoming_milestones):
 
     csv_report = "Id,Name,Milestone,Projected Event,Last Count\n"
     for um in sorted_upcoming_milestones:
-        csv_report += f"A{um.id}, {um.name}, {um.milestone_display}, {um.projected_date}, {um.count_on_last_event}\n"
+        csv_report += f"A{um.id},{csv_safe(um.name)},{um.milestone_display},{um.projected_date},{um.count_on_last_event}\n"
 
     filename = f"upcoming_milestones_after_{VENUE_NAME}_{event_number}.csv"
     print(f"Writing csv report to: {filename}\n")
